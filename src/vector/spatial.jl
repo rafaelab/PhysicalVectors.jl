@@ -44,28 +44,9 @@ end
 
 
 # ----------------------------------------------------------------------------------------------- #
-# 
-function Base.:(+)(v1::VectorSpatial, v2::VectorSpatial)
-	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
-	return VectorSpatial(v1.vector + v2.vector)
-end
-Base.:(+)(v::VectorSpatial) = VectorSpatial(+v.vector)
-Base.:(+)(v::VectorSpatial{D, T}, a::Number) where {D, T} = VectorSpatial(v.vector .+ a)
-Base.:(+)(a::Number, v::VectorSpatial) = Base.:(+)(v, a)
-
-function Base.:(-)(v1::VectorSpatial, v2::VectorSpatial)
-	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
-	return VectorSpatial(v1.vector - v2.vector)
-end
-Base.:(-)(v::VectorSpatial) = VectorSpatial(-v.vector)
-Base.:(-)(v::VectorSpatial{D, T}, a::Number) where {D, T} = VectorSpatial(v.vector .- a)
-Base.:(-)(a::Number, v::VectorSpatial) = VectorSpatial(a .- v.vector)
-
-Base.:(*)(v::VectorSpatial{D, T}, a::Number) where {D, T} = VectorSpatial(v.vector * a)
-Base.:(*)(a::Number, v::VectorSpatial) = Base.:(*)(v, a)
-
-Base.:(/)(v::VectorSpatial{D, T}, a::Number) where {D, T} = VectorSpatial(v.vector / a)
-Base.:(/)(a::Number, v::VectorSpatial) = VectorSpatial(transpose(a / v.vector))
+#
+@inline getComponents(v::VectorSpatial) = v.vector
+@inline getVectorKind(::VectorSpatial) = VectorSpatial
 
 
 

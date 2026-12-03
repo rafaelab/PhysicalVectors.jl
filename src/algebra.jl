@@ -89,8 +89,57 @@ end
 dot(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = throwIncompatibleVectors("dot", v1, v2)
 dot(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector, ::AbstractMetric) = throwIncompatibleVectors("dot", v1, v2)
 
-Base.:(+)(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = throwIncompatibleVectors("+", v1, v2)
-Base.:(-)(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = throwIncompatibleVectors("-", v1, v2)
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	+(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector)
+	-(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector)
+	+(v::AbstractPhysicalVector), -(v::AbstractPhysicalVector)
+	*(v::AbstractPhysicalVector, a::Number), *(a::Number, v::AbstractPhysicalVector)
+	/(v::AbstractPhysicalVector, a::Number)
+
+Vector-space operations, defined once for all physical vectors.
+The result has the same kind as the input (e.g., `FourMomentum + FourMomentum` is a `FourMomentum`), with the element type promoted as needed.
+Adding or subtracting vectors of different kinds (e.g., `FourPosition + FourMomentum`) throws an `ArgumentError`.
+
+`VectorSpatial` and `VectorLorentz` additionally support the component-wise operations `v + a`, `a + v`, `v - a`, `a - v`, and `a / v` with a scalar `a`.
+"""
+@inline Base.:(+)(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = begin
+	getVectorKind(v1) === getVectorKind(v2) || throwIncompatibleVectors("+", v1, v2)
+	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
+	return rebuildVector(v1, getComponents(v1) + getComponents(v2))
+end
+
+@inline Base.:(-)(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = begin
+	getVectorKind(v1) === getVectorKind(v2) || throwIncompatibleVectors("-", v1, v2)
+	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
+	return rebuildVector(v1, getComponents(v1) - getComponents(v2))
+end
+
+@inline Base.:(+)(v::AbstractPhysicalVector) = v
+@inline Base.:(-)(v::AbstractPhysicalVector) = rebuildVector(v, -getComponents(v))
+@inline Base.:(*)(v::AbstractPhysicalVector, a::Number) = rebuildVector(v, getComponents(v) * a)
+@inline Base.:(*)(a::Number, v::AbstractPhysicalVector) = rebuildVector(v, a * getComponents(v))
+@inline Base.:(/)(v::AbstractPhysicalVector, a::Number) = rebuildVector(v, getComponents(v) / a)
+
+
+@doc """
+	VectorWithScalarOperations
+
+Vector types that support component-wise operations with scalars (`v + a`, `a - v`, `a / v`, ...).
+These operations are not covariant, so they are not provided for physical four-vectors such as `FourMomentum`.
+This type is *not* exported, as it is intended for internal use within the package.
+"""
+const VectorWithScalarOperations = Union{VectorSpatial, VectorLorentz}
+
+@inline Base.:(+)(v::VectorWithScalarOperations, a::Number) = rebuildVector(v, getComponents(v) .+ a)
+@inline Base.:(+)(a::Number, v::VectorWithScalarOperations) = rebuildVector(v, a .+ getComponents(v))
+@inline Base.:(-)(v::VectorWithScalarOperations, a::Number) = rebuildVector(v, getComponents(v) .- a)
+@inline Base.:(-)(a::Number, v::VectorWithScalarOperations) = rebuildVector(v, a .- getComponents(v))
+@inline Base.:(/)(a::Number, v::VectorWithScalarOperations) = begin
+	return rebuildVector(v, restoreStorage(getComponents(v), transpose(a / getComponents(v))))
+end
 
 
 # ----------------------------------------------------------------------------------------------- #

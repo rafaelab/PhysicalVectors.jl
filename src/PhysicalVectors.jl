@@ -15,6 +15,7 @@ import LinearAlgebra:
 	Diagonal,
 	I,
 	norm,
+	normalize,
 	dot,
 	cross
 
@@ -30,6 +31,8 @@ include("metric.jl")
 include("vector.jl")
 include("algebra.jl")
 include("rotations.jl")
+include("geometry.jl")
+include("coordinates.jl")
 include("random.jl")
 
 end

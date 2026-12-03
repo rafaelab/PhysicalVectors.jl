@@ -180,9 +180,9 @@ end
 		@test_throws DimensionMismatch getTemporalPart(unitVector, MetricMinkowski(4))
 		@test v.x == 1.
 		@test v.t == 2.
-		@test_throws ErrorException v.y
-		@test_throws ErrorException VectorLorentz(1., 2., 3.).z
-		@test_throws ErrorException VectorLorentz(1.).x
+		@test_throws FieldAccessError v.y
+		@test_throws FieldAccessError VectorLorentz(1., 2., 3.).z
+		@test_throws FieldAccessError VectorLorentz(1.).x
 		@test VectorLorentz(1., 2., 3., 4., 5.).z == 3.
 	end
 
@@ -330,5 +330,44 @@ end
 	@test Cosmonstants.Unitfull.c isa Unitful.AbstractQuantity
 	@test Cosmonstants.Unitless.c isa Real
 	@test Cosmonstants.Unitfull.c isa Unitful.AbstractQuantity
+
+end
+
+
+@testset "Storage, components, and performance" begin
+
+	getComponents = PhysicalVectors.getComponents
+
+	@testset "default immutable storage" begin
+		for vectorType ∈ (VectorSpatial, VectorLorentz, FourPosition, FourMomentum)
+			@test vectorType(1., 2.).vector isa SVector || vectorType(1., 2.).vector.vector isa SVector
+			@test getComponents(vectorType([1., 2.])) isa SVector
+			@test getComponents(vectorType(1., 2.) + vectorType(3., 4.)) isa SVector
+		end
+		@test_throws ErrorException VectorSpatial(1., 2.)[1] = 5.
+		w = VectorSpatial(MVector(1., 2.))
+		w[1] = 5.
+		@test w == VectorSpatial(5., 2.)
+		@test getComponents(w + w) isa MVector
+	end
+
+	@testset "component types" begin
+		@test_throws ArgumentError FourPosition(1.0u"kg", 0., 0., 1.0u"m")
+		@test_throws ArgumentError VectorSpatial(SVector{2, Real}(1, 2.))
+		@test eltype(VectorSpatial(Real[1, 2.])) == Float64
+		@test eltype(VectorLorentz(1, 2.)) == Float64
+	end
+
+	@testset "type stability" begin
+		p = FourMomentum(1., 2., 3., 10.)
+		x = FourPosition(0., 1., 0., 3.)
+		s = VectorSpatial(1., 2., 3.)
+		@test (@inferred getSpatialPart(p)) isa VectorSpatial{3, Float64, SVector{3, Float64}}
+		@test (@inferred dot(p, x)) == 2. - 30.
+		@test (@inferred norm2(p)) == 14. - 100.
+		@test (@inferred p + p) isa typeof(p)
+		@test (@inferred 2 * s) isa typeof(s)
+		@test (@inferred dot(p, x, MetricMinkowski(4))) == dot(p, x)
+	end
 
 end

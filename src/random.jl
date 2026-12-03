@@ -4,7 +4,10 @@ export
 	DistributionUniformBall,
 	DistributionUniformBox,
 	DistributionCone,
-	DistributionGaussian
+	DistributionGaussian,
+	DistributionVonMisesFisher,
+	DistributionLambertian,
+	DistributionRotation
 
 
 
@@ -38,31 +41,6 @@ Random.rand(rng::AbstractRNG, sampler::Random.SamplerTrivial{<: AbstractVectorDi
 	return VectorSpatial(sampleVector(rng, sampler[]))
 end
 
-
-
-# ----------------------------------------------------------------------------------------------- #
-#
-@doc """
-	numericType(::Type{T}) -> Type
-
-Return the plain floating-point type underlying `T` (e.g., `Float64` for both `Float64` and a `Unitful` quantity in metres with `Float64` values).
-This function is *not* exported, as it is intended for internal use within the package.
-"""
-@inline numericType(::Type{T}) where {T} = typeof(float(one(T)))
-
-
-@doc """
-	getCommonFloatType(::Type{A}, ::Type{B}, description::String) -> Type
-
-Return the floating-point type to which `A` and `B` promote.
-Throws an `ArgumentError` mentioning `description` if they cannot be promoted to a concrete type, which happens for quantities of different physical dimensions (e.g., metres and seconds).
-This function is *not* exported, as it is intended for internal use within the package.
-"""
-function getCommonFloatType(::Type{A}, ::Type{B}, description::String) where {A, B}
-	T = promote_type(A, B)
-	isconcretetype(T) || throw(ArgumentError("The $(description) must have the same physical dimensions (got $(A) and $(B))."))
-	return float(T)
-end
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -218,6 +196,109 @@ DistributionGaussian(d::Integer, standardDeviation::Number) = begin
 end
 
 
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	DistributionVonMisesFisher{T} <: AbstractVectorDistribution{3, T}
+
+Von Mises-Fisher distribution of unit vectors in 3D, with density `∝ exp(κ μ ⋅ x)` around the mean direction `μ`.
+This is the spherical analogue of a Gaussian, commonly used to model angular resolutions and the smearing of arrival directions.
+For large concentrations `κ`, the angle to `μ` is approximately Rayleigh-distributed with `σ = 1 / sqrt(κ)` (in radians); for `κ = 0`, the distribution is isotropic.
+The sampling is exact (no rejection) and accurate for very large concentrations.
+
+# Fields
+- `rotation` [`SMatrix{3, 3, T, 9}`]: rotation taking the z axis onto the mean direction
+- `concentration` [`T`]: concentration parameter `κ ≥ 0`
+- `oneMinusExpMinus2Concentration` [`T`]: `1 - exp(-2κ)`
+
+# Available constructors
+- `DistributionVonMisesFisher(meanDirection::VectorSpatial{3}, concentration::Real)`
+"""
+struct DistributionVonMisesFisher{T} <: AbstractVectorDistribution{3, T}
+	rotation::SMatrix{3, 3, T, 9}
+	concentration::T
+	oneMinusExpMinus2Concentration::T
+end
+
+DistributionVonMisesFisher(meanDirection::VectorSpatial{3}, concentration::Real) = begin
+	concentration ≥ 0 || throw(ArgumentError("The concentration parameter must be non-negative."))
+	R = getRotationMatrixFromZ(meanDirection)
+	T = promote_type(eltype(R), typeof(float(concentration)))
+	κ = T(concentration)
+	return DistributionVonMisesFisher{T}(SMatrix{3, 3, T, 9}(R), κ, -expm1(-2 * κ))
+end
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	DistributionLambertian{T} <: AbstractVectorDistribution{3, T}
+
+Cosine-weighted (Lambertian) distribution of unit vectors over the hemisphere around a surface normal: the density per solid angle is `∝ cos θ`, with `θ` the angle to the normal.
+These are, e.g., the directions of particles crossing a flat surface from an isotropic flux, or emitted by a diffuse surface.
+
+# Fields
+- `rotation` [`SMatrix{3, 3, T, 9}`]: rotation taking the z axis onto the normal
+
+# Available constructors
+- `DistributionLambertian(normal::VectorSpatial{3})`
+"""
+struct DistributionLambertian{T} <: AbstractVectorDistribution{3, T}
+	rotation::SMatrix{3, 3, T, 9}
+end
+
+DistributionLambertian(normal::VectorSpatial{3}) = begin
+	R = getRotationMatrixFromZ(normal)
+	return DistributionLambertian{eltype(R)}(R)
+end
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	DistributionRotation{D, T}
+
+Uniform (Haar) distribution of rotation matrices in `D` dimensions, i.e., uniformly random orientations.
+Unlike the other distributions, samples are rotation matrices (`SMatrix{D, D, T}`), which can be applied with `rotate(v, R)`.
+- 2D: uniform rotation angle
+- 3D: from a uniformly distributed unit quaternion
+- ND: QR decomposition of a Gaussian random matrix, with the sign correction that makes it uniform
+
+# Available constructors
+- `DistributionRotation(d::Integer = 3, ::Type{T} = Float64)`
+"""
+struct DistributionRotation{D, T <: AbstractFloat}
+end
+
+DistributionRotation(d::Integer = 3, ::Type{T} = Float64) where {T <: AbstractFloat} = begin
+	d ≥ 1 || throw(ArgumentError("The number of dimensions must be positive."))
+	return DistributionRotation{Int(d), T}()
+end
+
+Base.eltype(::Type{DistributionRotation{D, T}}) where {D, T} = SMatrix{D, D, T, D * D}
+
+@inline numberOfDimensions(::DistributionRotation{D, T}) where {D, T} = D
+
+Random.rand(rng::AbstractRNG, ::Random.SamplerTrivial{DistributionRotation{D, T}}) where {D, T} = begin
+	return sampleRotation(rng, Val(D), T)
+end
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	getRotationMatrixFromZ(direction::VectorSpatial{3}) -> SMatrix{3, 3}
+
+Rotation taking the z axis onto `direction`, used to orient distributions defined around the z axis.
+This function is *not* exported, as it is intended for internal use within the package.
+"""
+function getRotationMatrixFromZ(direction::VectorSpatial{3})
+	F = numericType(eltype(direction))
+	zAxis = VectorSpatial(SVector{3, F}(0, 0, 1))
+	return getRotationMatrix(zAxis, direction)
+end
+
+
 
 ###################################################################################################
 #                                     sampling functions                                          #
@@ -257,6 +338,62 @@ end
 
 @inline sampleVector(rng::AbstractRNG, d::DistributionGaussian{D, T}) where {D, T} = begin
 	return d.mean + d.standardDeviation * randn(rng, SVector{D, numericType(T)})
+end
+
+@inline sampleVector(rng::AbstractRNG, d::DistributionVonMisesFisher{T}) where {T} = begin
+	# invert the CDF of cos θ, whose density is ∝ exp(κ cos θ), working with δ = 1 - cos θ for accuracy
+	u = rand(rng, T)
+	κ = d.concentration
+	δ = iszero(κ) ? 2 * u : -log1p(-d.oneMinusExpMinus2Concentration * u) / κ
+	δ = min(δ, T(2))
+	ρ = sqrt(δ * (2 - δ)) # sin θ
+	s, c = sincospi(2 * rand(rng, T))
+	return d.rotation * SVector{3, T}(ρ * c, ρ * s, 1 - δ)
+end
+
+@inline sampleVector(rng::AbstractRNG, d::DistributionLambertian{T}) where {T} = begin
+	# for a density ∝ cos θ per solid angle, sin²θ is uniform in [0, 1)
+	u = rand(rng, T)
+	ρ = sqrt(u) # sin θ
+	s, c = sincospi(2 * rand(rng, T))
+	return d.rotation * SVector{3, T}(ρ * c, ρ * s, sqrt(1 - u))
+end
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	sampleRotation(rng::AbstractRNG, ::Val{D}, ::Type{T}) -> SMatrix{D, D, T}
+
+Draw a uniformly distributed (Haar) rotation matrix in `D` dimensions.
+This function is *not* exported, as it is intended for internal use within the package.
+"""
+@inline sampleRotation(::AbstractRNG, ::Val{1}, ::Type{T}) where {T} = SMatrix{1, 1, T, 1}(one(T))
+
+@inline sampleRotation(rng::AbstractRNG, ::Val{2}, ::Type{T}) where {T} = begin
+	s, c = sincospi(2 * rand(rng, T))
+	return SMatrix{2, 2, T, 4}(c, s, -s, c)
+end
+
+@inline sampleRotation(rng::AbstractRNG, ::Val{3}, ::Type{T}) where {T} = begin
+	# a uniformly distributed unit quaternion (w, x, y, z) yields a uniformly distributed rotation
+	w, x, y, z = sampleIsotropic(rng, Val(4), T)
+	return @SMatrix [
+		1 - 2 * (y * y + z * z)    2 * (x * y - w * z)        2 * (x * z + w * y);
+		2 * (x * y + w * z)        1 - 2 * (x * x + z * z)    2 * (y * z - w * x);
+		2 * (x * z - w * y)        2 * (y * z + w * x)        1 - 2 * (x * x + y * y)
+	]
+end
+
+@inline sampleRotation(rng::AbstractRNG, ::Val{D}, ::Type{T}) where {D, T} = begin
+	# Mezzadri (2007): Q from the QR decomposition of a Gaussian matrix
+	# the signs of the diagonal of R absorbed into Q, is uniform on O(D); flipping one column if needed gives SO(D)
+	F = qr(randn(rng, SMatrix{D, D, T}))
+	Q = F.Q * Diagonal(sign.(diag(F.R)))
+	if det(Q) < 0
+		Q = Q * Diagonal(SVector{D, T}(ntuple(i -> i == 1 ? -one(T) : one(T), Val(D))))
+	end
+	return SMatrix{D, D, T, D * D}(Q)
 end
 
 

@@ -87,7 +87,7 @@
 		@test rotate(VectorSpatial(1., 0., 0.), VectorSpatial([0., 0., 2.] .* u"m"), π / 2) ≈ ey atol = 1e-15
 
 		@test rotate(VectorSpatial(SVector(1., 2., 3.)), ez, 0.1).vector isa SVector
-		@test rotate(VectorSpatial(1., 2., 3.), ez, 0.1).vector isa MVector
+		@test rotate(VectorSpatial(MVector(1., 2., 3.)), ez, 0.1).vector isa MVector
 		@test eltype(rotate(VectorSpatial(1f0, 2f0), 0.5f0)) == Float32
 		@test eltype(rotate(VectorSpatial(1f0, 2f0, 3f0), VectorSpatial(0f0, 0f0, 1f0), 0.5f0)) == Float32
 	end

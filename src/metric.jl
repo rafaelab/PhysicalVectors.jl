@@ -150,6 +150,35 @@ Determines whether the given metric is Riemannian or Lorentzian based on its sig
 
 # ----------------------------------------------------------------------------------------------- #
 #
+@doc """
+	getMetricEigenvalueSigns(m::AbstractMatrix) -> (nPositive, nNegative)
+
+Validate a candidate metric tensor and count its positive and negative eigenvalues, which define its signature.
+Throws a `DimensionMismatch` if `m` is not square, and an `ArgumentError` if it is empty, not symmetric, or degenerate (zero eigenvalue).
+Validation only happens when a metric is constructed, so it does not affect the performance of computations.
+This function is *not* exported, as it is intended for internal use within the package.
+"""
+function getMetricEigenvalueSigns(m::AbstractMatrix)
+	d = size(m, 1)
+	size(m) == (d, d) || throw(DimensionMismatch("Matrix must be square."))
+	d > 0 || throw(ArgumentError("A metric needs at least one dimension."))
+
+	M = float.(Matrix(m))
+	tolerance = sqrt(eps(real(eltype(M))))
+	isapprox(M, transpose(M); rtol = tolerance) || throw(ArgumentError("A metric tensor must be symmetric."))
+
+	λ = eigvals(Symmetric(M))
+	scale = maximum(abs, λ)
+	nPositive = count(>(tolerance * scale), λ)
+	nNegative = count(<(-tolerance * scale), λ)
+	nPositive + nNegative == d || throw(ArgumentError("A metric tensor must be non-degenerate (no zero eigenvalues)."))
+
+	return nPositive, nNegative
+end
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
 include("metric/euclid.jl")
 include("metric/minkowski.jl")
 

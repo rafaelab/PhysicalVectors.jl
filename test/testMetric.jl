@@ -95,6 +95,40 @@ end
 		@test_throws DimensionMismatch MetricMinkowski([1.0 0.0; 0.0 -1.0; 0.0 0.0])
 	end
 
+	@testset "metric validation" begin
+		# Minkowski: time is the last coordinate and the only one with the sign of m[d, d]
+		@test_throws ArgumentError MetricMinkowski(Matrix(Diagonal([-1., 1., 1., 1.]))) # time first
+		@test_throws ArgumentError MetricMinkowski(Matrix(Diagonal([-1., -1., -1., -1.]))) # Riemannian
+		@test_throws ArgumentError MetricMinkowski(Matrix(Diagonal([1., -1., 1., -1.]))) # two time dimensions
+		@test_throws ArgumentError MetricMinkowski(Matrix(Diagonal([1., 1., 0., -1.]))) # degenerate
+		@test_throws ArgumentError MetricMinkowski([1. 2.; 0. -1.]) # not symmetric
+		@test_throws ArgumentError MetricMinkowski([1. 0.; 0. 0.])
+		@test isMostlyPlus(MetricMinkowski(Matrix(Diagonal([1., 1., 1., -1.]))))
+		@test isMostlyMinus(MetricMinkowski(Matrix(Diagonal([-1., -1., -1., 1.]))))
+		@test isMostlyPlus(MetricMinkowski([2. 1.; 1. -3.]))
+		@test isMostlyPlus(MetricMinkowski(fill(-2., 1, 1)))
+		@test isMostlyMinus(MetricMinkowski(fill(2., 1, 1)))
+		# a tiny asymmetry from rounding is accepted
+		@test MetricMinkowski([1. 1e-17; 0. -1.]) isa MetricMinkowski
+
+		# Euclid: symmetric and positive definite
+		@test_throws ArgumentError MetricEuclid([1. 0.; 0. -1.])
+		@test_throws ArgumentError MetricEuclid([1. 5.; 0. 1.])
+		@test_throws ArgumentError MetricEuclid([1. 2.; 2. 1.]) # symmetric, but indefinite
+		@test_throws ArgumentError MetricEuclid(zeros(2, 2))
+		@test_throws DimensionMismatch MetricEuclid(ones(2, 3))
+		@test MetricEuclid([2. 1.; 1. 3.]) isa MetricEuclid
+		@test MetricEuclid([2 0; 0 3]) isa MetricEuclid{2, Int}
+	end
+
+	@testset "concrete tensor storage" begin
+		for m ∈ (MetricEuclid(3), MetricEuclid([2. 1.; 1. 3.]), MetricMinkowski(4), MetricMinkowski([2. 1.; 1. -3.]))
+			@test isconcretetype(fieldtype(typeof(m), :tensor))
+		end
+		v = FourMomentum(1., 2., 3., 4.)
+		@test (@inferred dot(v, v, MetricMinkowski(4))) == -2.
+	end
+
 	@testset "property access" begin
 		m = MetricMinkowski(4, Float64, MostlyMinus)
 		@test size(m) == (4, 4)

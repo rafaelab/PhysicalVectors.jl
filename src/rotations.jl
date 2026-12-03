@@ -29,7 +29,7 @@ This function is *not* exported, as it is intended for internal use within the p
 """
 @inline getUnitAxis(axis::VectorSpatial) = begin
 	n = norm(axis.vector)
-	iszero(n) && throw(ArgumentError("The rotation axis must be a non-zero vector."))
+	iszero(n) && throw(ArgumentError("The direction of a zero vector is undefined."))
 	return SVector(axis.vector) / n
 end
 

@@ -69,69 +69,46 @@ end
 # ----------------------------------------------------------------------------------------------- #
 # 
 @doc """
-	getSpatialPart(v::VectorLorentz) -> VectorSpatial
+	getSpatialPart(v::AbstractLorentzVector) -> VectorSpatial
+	getSpatialPart(v::AbstractLorentzVector, m::AbstractMetric) -> VectorSpatial
 
-Extracts the spatial part of a `VectorLorentz` object.
-The spatial part is obtained by taking all elements of the internal vector except the last one.
+Extracts the spatial part of a Lorentz vector, i.e., all components except the last one.
+The dimension is known at compile time, so this does not allocate memory for `SVector`-backed vectors.
 
 # Input
-- `v` [`VectorLorentz`]: a Lorentz vector from which the spatial part is to be extracted. 
-- `m` [`AbstractMetric`]: an `AbstractMetric`-type object; defaults to Minkowski
+- `v` [`AbstractLorentzVector`]: a Lorentz vector from which the spatial part is to be extracted
+- `m` [`AbstractMetric`]: optional metric, only used to check that the dimensions match
 
 # Output
 - `VectorSpatial`: an Euclidean vector containing the spatial components of the input Lorentz vector.
 """
-@inline getSpatialPart(v::VectorLorentz) = VectorSpatial(v.vector[1 : end - 1])
-@inline function getSpatialPart(v::VectorLorentz, m::AbstractMetric)
+@inline getSpatialPart(v::AbstractLorentzVector) = VectorSpatial(pop(getComponents(v)))
+@inline getSpatialPart(v::AbstractLorentzVector, m::AbstractMetric) = begin
 	length(v) == size(m, 1) || throw(DimensionMismatch("Metric and vector dimensions do not match."))
 	return getSpatialPart(v)
 end
 
 
 # ----------------------------------------------------------------------------------------------- #
-# 
+#
 @doc """
-	getTemporalPart(v::VectorLorentz) -> Vector{T}
+	getTemporalPart(v::AbstractLorentzVector) -> T
+	getTemporalPart(v::AbstractLorentzVector, m::AbstractMetric) -> T
 
-Extracts the temporal part of a `VectorLorentz` object.
-The temporal part is assumed to be the last element of the vector representation.
+Extracts the temporal part of a Lorentz vector, i.e., its last component.
 
 # Input
-- `v` [`VectorLorentz`]: Lorentz vector from which the temporal part is to be extracted
+- `v` [`AbstractLorentzVector`]: Lorentz vector from which the temporal part is to be extracted
+- `m` [`AbstractMetric`]: optional metric, only used to check that the dimensions match
 
 # Output
-- A one-element vector containing the temporal part of the input `VectorLorentz`
+- `T`: the temporal component of the input vector
 """
-@inline getTemporalPart(v::VectorLorentz) = v.vector[end]
-@inline function getTemporalPart(v::VectorLorentz, m::AbstractMetric)
+@inline getTemporalPart(v::AbstractLorentzVector) = last(getComponents(v))
+@inline getTemporalPart(v::AbstractLorentzVector, m::AbstractMetric) = begin
 	length(v) == size(m, 1) || throw(DimensionMismatch("Metric and vector dimensions do not match."))
 	return getTemporalPart(v)
 end
-
-
-# ----------------------------------------------------------------------------------------------- #
-# 
-Base.:(+)(v1::VectorLorentz, v2::VectorLorentz) = begin
-	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
-	return VectorLorentz(v1.vector + v2.vector)
-end
-Base.:(+)(v::VectorLorentz) = VectorLorentz(+v.vector)
-Base.:(+)(v::VectorLorentz{D, T}, a::Number) where {D, T} = VectorLorentz(v.vector .+ a)
-Base.:(+)(a::Number, v::VectorLorentz) = Base.:(+)(v, a)
-
-Base.:(-)(v1::VectorLorentz, v2::VectorLorentz) = begin
-	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
-	return VectorLorentz(v1.vector - v2.vector)
-end
-Base.:(-)(v::VectorLorentz) = VectorLorentz(-v.vector)
-Base.:(-)(v::VectorLorentz{D, T}, a::Number) where {D, T} = VectorLorentz(v.vector .- a)
-Base.:(-)(a::Number, v::VectorLorentz) = VectorLorentz(a .- v.vector)
-
-Base.:(*)(v::VectorLorentz{D, T}, a::Number) where {D, T} = VectorLorentz(v.vector * a)
-Base.:(*)(a::Number, v::VectorLorentz) = Base.:(*)(v, a)
-
-Base.:(/)(v::VectorLorentz{D, T}, a::Number) where {D, T} = VectorLorentz(v.vector / a)
-Base.:(/)(a::Number, v::VectorLorentz) = VectorLorentz(transpose(a / v.vector))
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -167,14 +144,9 @@ end
 
 # ----------------------------------------------------------------------------------------------- #
 #
-@doc """
-	getComponents(v::AbstractLorentzVector) -> StaticVector
-
-Return the underlying static vector holding the components of a Lorentz vector.
-This function is *not* exported, as it is intended for internal use within the package.
-"""
 @inline getComponents(v::VectorLorentz) = v.vector
 @inline getComponents(v::AbstractLorentzVector) = getComponents(v.vector)
+@inline getVectorKind(::VectorLorentz) = VectorLorentz
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -198,10 +170,8 @@ and accessing temporal and spatial parts.
 	-- from an `AbstractVector`
 	-- from a variable number of scalar arguments
 - Overloaded `Base.getproperty` to delegate property access to the underlying `VectorLorentz`
-- Utility functions:
-	-- `getTemporalPart`: the temporal part of the vector
-	-- `getSpatialPart`:retrieves the spatial part of the vector
-The `dot` product is inherited from `AbstractLorentzVector`.
+- `getVectorKind`, so that arithmetic returns vectors of the same type
+Arithmetic, `dot`, `getSpatialPart`, and `getTemporalPart` are inherited from `AbstractPhysicalVector` and `AbstractLorentzVector`.
 """
 macro generateFourVector(quantity)
 	return quote
@@ -234,17 +204,7 @@ macro generateFourVector(quantity)
 
 		Base.getproperty(q::$(esc(quantity)), u::Symbol) = u === :vector ? getfield(q, :vector) : getproperty(q.vector, u)
 
-		$(esc(:getTemporalPart))(q::$(esc(quantity))) = getTemporalPart(q.vector)
-
-		$(esc(:getSpatialPart))(q::$(esc(quantity))) = getSpatialPart(q.vector)
-
-		Base.:(+)(v1::$(esc(quantity)), v2::$(esc(quantity))) = $(esc(quantity))(v1.vector + v2.vector)
-		Base.:(-)(v1::$(esc(quantity)), v2::$(esc(quantity))) = $(esc(quantity))(v1.vector - v2.vector)
-		Base.:(+)(v::$(esc(quantity))) = $(esc(quantity))(+v.vector)
-		Base.:(-)(v::$(esc(quantity))) = $(esc(quantity))(-v.vector)
-		Base.:(*)(v::$(esc(quantity)), a::Number) = $(esc(quantity))(v.vector * a)
-		Base.:(*)(a::Number, v::$(esc(quantity))) = $(esc(quantity))(a * v.vector)
-		Base.:(/)(v::$(esc(quantity)), a::Number) = $(esc(quantity))(v.vector / a)
+		$(esc(:getVectorKind))(::$(esc(quantity))) = $(esc(quantity))
 
 	end
 end
