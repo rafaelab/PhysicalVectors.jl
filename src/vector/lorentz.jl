@@ -1,4 +1,5 @@
-export 
+export
+	AbstractLorentzVector,
 	VectorLorentz,
 	getSpatialPart,
 	getTemporalPart,
@@ -13,15 +14,27 @@ export
 
 
 # ----------------------------------------------------------------------------------------------- #
-# 
+#
+@doc """
+	AbstractLorentzVector{D, T} <: AbstractPhysicalVector{D, T}
+
+Common supertype of all Lorentz vectors (`VectorLorentz`, `FourPosition`, `FourMomentum`, ...).
+The temporal component is stored last.
+Operations that only depend on the Lorentzian structure, such as the Minkowski inner product, are defined on this type, so any two Lorentz vectors can be contracted (e.g., `dot(p, x)` for a `FourMomentum` and a `FourPosition`).
+"""
+abstract type AbstractLorentzVector{D, T} <: AbstractPhysicalVector{D, T} end
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
 @doc """
 	VectorLorentz{D, T, V <: StaticVector{D, T}}
 
-A structure representing a Lorentzian vector in a physical vector space.\\ 
-It is parameterised by:\\
-- `D`: dimensionality of the vector \\
-- `T`: element type of the vector \\
-- `V`: sub-type of `StaticVector{D, T}` representing the underlying static vector \\
+A structure representing a Lorentzian vector in a physical vector space.
+It is parameterised by:
+- `D`: dimensionality of the vector 
+- `T`: element type of the vector 
+- `V`: sub-type of `StaticVector{D, T}` representing the underlying static vector
 
 # Fields
 - `vector::V`: the underlying static vector storing the data
@@ -31,7 +44,7 @@ It is parameterised by:\\
 - `VectorLorentz(v::AbstractVector{T})`
 - `VectorLorentz(vs::Vararg{<: Number})`
 """
-struct VectorLorentz{D, T, V <: StaticVector{D, T}} <: AbstractPhysicalVector{D, T}
+struct VectorLorentz{D, T, V <: StaticVector{D, T}} <: AbstractLorentzVector{D, T}
 	vector::V
 end
 
@@ -58,8 +71,8 @@ end
 @doc """
 	getSpatialPart(v::VectorLorentz) -> VectorSpatial
 
-Extracts the spatial part of a `VectorLorentz` object. \\
-The spatial part is obtained by taking all elements of the internal vector except the last one. \\
+Extracts the spatial part of a `VectorLorentz` object.
+The spatial part is obtained by taking all elements of the internal vector except the last one.
 
 # Input
 - `v` [`VectorLorentz`]: a Lorentz vector from which the spatial part is to be extracted. 
@@ -80,7 +93,7 @@ end
 @doc """
 	getTemporalPart(v::VectorLorentz) -> Vector{T}
 
-Extracts the temporal part of a `VectorLorentz` object. \\
+Extracts the temporal part of a `VectorLorentz` object.
 The temporal part is assumed to be the last element of the vector representation.
 
 # Input
@@ -98,7 +111,7 @@ end
 
 # ----------------------------------------------------------------------------------------------- #
 # 
-function Base.:(+)(v1::VectorLorentz, v2::VectorLorentz)
+Base.:(+)(v1::VectorLorentz, v2::VectorLorentz) = begin
 	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
 	return VectorLorentz(v1.vector + v2.vector)
 end
@@ -106,7 +119,7 @@ Base.:(+)(v::VectorLorentz) = VectorLorentz(+v.vector)
 Base.:(+)(v::VectorLorentz{D, T}, a::Number) where {D, T} = VectorLorentz(v.vector .+ a)
 Base.:(+)(a::Number, v::VectorLorentz) = Base.:(+)(v, a)
 
-function Base.:(-)(v1::VectorLorentz, v2::VectorLorentz)
+Base.:(-)(v1::VectorLorentz, v2::VectorLorentz) = begin
 	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
 	return VectorLorentz(v1.vector - v2.vector)
 end
@@ -124,28 +137,44 @@ Base.:(/)(a::Number, v::VectorLorentz) = VectorLorentz(transpose(a / v.vector))
 # ----------------------------------------------------------------------------------------------- #
 # 
 @doc """
-	dot(v1::VectorLorentz, v2::VectorLorentz, m::AbstractMetric) -> Number
-	dot(v1::VectorLorentz{D, T1, V}, v2::VectorLorentz{D, T2, V}, ::MetricEuclid{D, U}) -> T
-	dot(v1::VectorLorentz{D, T1, V}, v2::VectorLorentz{D, T2, V}, ::MetricMinkowski{D, U, S}) -> T
+	dot(v1::AbstractLorentzVector, v2::AbstractLorentzVector) -> Number
+	dot(v1::AbstractLorentzVector, v2::AbstractLorentzVector, m::AbstractMetric) -> Number
 
-Computes the dot product of two Lorentz vectors `v1` and `v2` using their internal vector representations, for a given metric `m`. \\
+Computes the inner product of two Lorentz vectors `v1` and `v2`. \\
+Without a metric, the mostly-plus Minkowski product is used (spatial part minus temporal part).
+With a metric `m`, compute `dot(v1, g * v2)`, where `g` is the metric tensor.
+The two vectors may be of different Lorentz types (e.g., `dot(p::FourMomentum, x::FourPosition)`).
+For complex components, the first vector is conjugated, following `LinearAlgebra.dot`.
 
 # Input
-- `v1` [`VectorLorentz`]: first Lorentz vector
-- `v2` [`VectorLorentz`]: second Lorentz vector
+- `v1` [`AbstractLorentzVector`]: first Lorentz vector
+- `v2` [`AbstractLorentzVector`]: second Lorentz vector
+- `m` [`AbstractMetric`]: optional metric tensor
 
 # Output
-"- `Number`: the dot product of the two Lorentz vectors."
+- `Number`: the inner product of the two Lorentz vectors
 """
-function dot(v1::VectorLorentz, v2::VectorLorentz, m::AbstractMetric)
+function dot(v1::AbstractLorentzVector, v2::AbstractLorentzVector, m::AbstractMetric)
 	length(v1) == length(v2) == size(m, 1) || throw(DimensionMismatch("Metric and vector dimensions do not match."))
-	return dot(v1.vector, getMetricTensor(m) * v2.vector)
+	return dot(getComponents(v1), getMetricTensor(m) * getComponents(v2))
 end
 
-function dot(v1::VectorLorentz, v2::VectorLorentz)
+function dot(v1::AbstractLorentzVector, v2::AbstractLorentzVector)
 	length(v1) == length(v2) || throw(DimensionMismatch("Vector dimensions do not match."))
 	return dot(getSpatialPart(v1), getSpatialPart(v2)) - conj(getTemporalPart(v1)) * getTemporalPart(v2)
 end
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	getComponents(v::AbstractLorentzVector) -> StaticVector
+
+Return the underlying static vector holding the components of a Lorentz vector.
+This function is *not* exported, as it is intended for internal use within the package.
+"""
+@inline getComponents(v::VectorLorentz) = v.vector
+@inline getComponents(v::AbstractLorentzVector) = getComponents(v.vector)
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -163,7 +192,7 @@ and accessing temporal and spatial parts.
 - `quantity`: name of the four-dimensional quantity to be generated
 
 # Generated Code
-- A struct definition for the `quantity` type, which is a subtype of `AbstractPhysicalVector`
+- A struct definition for the `quantity` type, which is a subtype of `AbstractLorentzVector`
 - Constructors for the `quantity` type:
 	-- from a `VectorLorentz` object
 	-- from an `AbstractVector`
@@ -172,13 +201,12 @@ and accessing temporal and spatial parts.
 - Utility functions:
 	-- `getTemporalPart`: the temporal part of the vector
 	-- `getSpatialPart`:retrieves the spatial part of the vector
-	-- `dot`: computes the dot product of two `quantity` objects, optionally using a metric
+The `dot` product is inherited from `AbstractLorentzVector`.
 """
 macro generateFourVector(quantity)
 	return quote
 		@doc """
-			struct $($(quantity)){D, T, V <: StaticVector{D, T}} <: AbstractPhysicalVector{D, T}
-		
+			struct $($(quantity)){D, T, V <: StaticVector{D, T}} <: AbstractLorentzVector{D, T}
 		
 		Constructors for the `$($(quantity))` type.
 		This is a usual `FourXXX` quantity. 
@@ -188,7 +216,7 @@ macro generateFourVector(quantity)
 		- `T`: the numeric type of the vector elements (e.g., `AbstractFloat`)
 		- `V`: a subtype of `StaticVector` representing the underlying vector type
 		"""
-		struct $(esc(quantity)){D, T, V <: StaticVector{D, T}} <: AbstractPhysicalVector{D, T}
+		struct $(esc(quantity)){D, T, V <: StaticVector{D, T}} <: AbstractLorentzVector{D, T}
 			vector::VectorLorentz{D, T, V}
 		end
 
@@ -209,12 +237,6 @@ macro generateFourVector(quantity)
 		$(esc(:getTemporalPart))(q::$(esc(quantity))) = getTemporalPart(q.vector)
 
 		$(esc(:getSpatialPart))(q::$(esc(quantity))) = getSpatialPart(q.vector)
-
-		$(esc(:dot))(q1::$(esc(quantity)), q2::$(esc(quantity))) = dot(q1.vector, q2.vector)
-
-		$(esc(:dot))(q1::$(esc(quantity)), q2::$(esc(quantity)), m::AbstractMetric{D, U}) where {D, U} = begin
-			return dot(q1.vector, q2.vector, m)
-		end
 
 		Base.:(+)(v1::$(esc(quantity)), v2::$(esc(quantity))) = $(esc(quantity))(v1.vector + v2.vector)
 		Base.:(-)(v1::$(esc(quantity)), v2::$(esc(quantity))) = $(esc(quantity))(v1.vector - v2.vector)

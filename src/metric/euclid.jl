@@ -29,7 +29,7 @@ end
 
 MetricEuclid(m::AbstractMatrix{T}) where {T} = begin
 	d = size(m, 1)
-	size(m) == (d, d) || throw(DimensionMismatch("Matrix must be square"))
+	size(m) == (d, d) || throw(DimensionMismatch("Matrix must be square."))
 	return MetricEuclid{d, T}(SMatrix{d, d, T}(m))
 end
 
