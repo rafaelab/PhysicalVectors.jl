@@ -48,10 +48,7 @@ The norm is defined as the square root of the dot product of the vector with its
 - `T`: The computed norm2 of the Lorentz vector
 """
 @inline norm2(v::AbstractPhysicalVector) = dot(v, v)
-
-@inline norm2(v::AbstractPhysicalVector{D, T}, m::AbstractMetric{D, U, S}) where {D, T, U, S} = begin
-	return dot(v, v, m)
-end
+@inline norm2(v::AbstractPhysicalVector{D, T}, m::AbstractMetric{D, U, S}) where {D, T, U, S} = dot(v, v, m)
 
 const norm² = norm2
 
@@ -72,8 +69,28 @@ The norm is defined as the square root of the dot product of the vector with its
 - `T`: The computed norm of the Lorentz vector
 """
 @inline norm(v::AbstractPhysicalVector) = sqrt(norm²(v))
-
 @inline norm(v::AbstractPhysicalVector, metric::AbstractMetric) = sqrt(norm²(v, metric))
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	throwIncompatibleVectors(operation::String, v1::AbstractPhysicalVector, v2::AbstractPhysicalVector)
+
+Guards for physical vectors of incompatible kinds.
+Without these, mixed calls fall through to the generic `AbstractVector` methods of `Base` and `LinearAlgebra`, which silently ignore the metric (e.g., a Euclidean `dot` between a spatial and
+a Lorentz vector) or return plain arrays (e.g., `FourPosition + FourMomentum`).
+Compatible combinations are handled by more specific methods defined for each vector type.
+"""
+@noinline throwIncompatibleVectors(operation::String, v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = begin
+	throw(ArgumentError("`$(operation)` is not defined between $(nameof(typeof(v1))) and $(nameof(typeof(v2))); convert one of them explicitly."))
+end
+
+dot(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = throwIncompatibleVectors("dot", v1, v2)
+dot(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector, ::AbstractMetric) = throwIncompatibleVectors("dot", v1, v2)
+
+Base.:(+)(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = throwIncompatibleVectors("+", v1, v2)
+Base.:(-)(v1::AbstractPhysicalVector, v2::AbstractPhysicalVector) = throwIncompatibleVectors("-", v1, v2)
 
 
 # ----------------------------------------------------------------------------------------------- #

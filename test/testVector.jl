@@ -281,6 +281,37 @@ end
 		@test dot(VectorLorentz(2u"m"), VectorLorentz(2u"m")) == -4 * u"m^2"
 	end
 
+	@testset "mixed Lorentz types use the Minkowski product" begin
+		lorentzTypes = (VectorLorentz, FourPosition, FourVelocity, FourMomentum, FourCurrentDensity)
+		for typeA ∈ lorentzTypes, typeB ∈ lorentzTypes
+			a = typeA(1., 2.)
+			b = typeB(3., 4.)
+			@test a isa AbstractLorentzVector
+			@test dot(a, b) == 1. * 3. - 2. * 4.
+			@test dot(a, b) == dot(VectorLorentz(1., 2.), VectorLorentz(3., 4.))
+			@test dot(a, b, MetricMinkowski(2, MostlyMinus)) == -(1. * 3. - 2. * 4.)
+			@test_throws DimensionMismatch dot(a, typeB(1., 2., 3.))
+		end
+
+		p = FourMomentum(0., 0., 0., 1.)
+		x = FourPosition(1., 0., 0., 2.)
+		@test dot(p, x) == -2.
+		@test dot(p, x) == dot(x, p)
+		@test dot(FourMomentum([1., 2.] .* u"kg * m / s"), FourPosition([3., 4.] .* u"m")) == -5u"kg * m^2 / s"
+	end
+
+	@testset "incompatible vector kinds throw" begin
+		s = VectorSpatial(1., 2.)
+		l = VectorLorentz(1., 2.)
+		@test_throws ArgumentError dot(s, l)
+		@test_throws ArgumentError dot(l, s)
+		@test_throws ArgumentError dot(s, l, MetricEuclid(2))
+		@test_throws ArgumentError s + l
+		@test_throws ArgumentError l - s
+		@test_throws ArgumentError FourPosition(1., 2.) + FourMomentum(1., 2.)
+		@test_throws ArgumentError FourPosition(1., 2.) - VectorLorentz(1., 2.)
+	end
+
 end
 
 

@@ -16,8 +16,6 @@ This type serves as a base for specific implementations of metric signatures, su
 abstract type AbstractMetricSignature end
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
 @doc """
 	MetricSignatureRiemannian <: AbstractMetricSignature
 
@@ -45,8 +43,6 @@ abstract type LorentzianMetricSignatureConvention
 end
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
 @doc """
 	MostlyMinus
 
@@ -57,8 +53,6 @@ struct MostlyMinus <: LorentzianMetricSignatureConvention
 end
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
 @doc """
 	MostlyPlus
 

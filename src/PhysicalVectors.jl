@@ -29,6 +29,7 @@ include("signatures.jl")
 include("metric.jl")
 include("vector.jl")
 include("algebra.jl")
-# include("random.jl")
+include("rotations.jl")
+include("random.jl")
 
 end
