@@ -2,7 +2,7 @@
 
 
 
-## [0.6.0] - 2026-12-02
+## [0.6.1] - 2026-12-02
 
 ### Added
 - Rotations of spatial vectors (`VectorSpatial` only; Lorentz vectors are not accepted).
@@ -20,20 +20,48 @@
   - `DistributionUniformBox(lower, upper)`: uniform inside an axis-aligned box.
   - `DistributionCone(axis, halfAngle)`: directions uniform in solid angle within a cone (accurate for very narrow cones).
   - `DistributionGaussian(mean, σ)`: isotropic Gaussian.
+  - `DistributionVonMisesFisher(meanDirection, κ)`: directions concentrated around a mean direction (angular resolution, smearing of arrival directions); exact and accurate for very large `κ`.
+  - `DistributionLambertian(normal)`: cosine-weighted directions through a surface.
+  - `DistributionRotation(D)`: uniformly random (Haar) rotation matrices, in any dimension.
   - Units are propagated to the samples; mixing incompatible units throws an `ArgumentError`.
   - New distributions can be added by sub-typing `AbstractVectorDistribution`.
+- Coordinate systems for spatial vectors (physics convention: polar angle from the z axis, azimuth from the x axis):
+  - `getPolarAngle`, `getAzimuthalAngle`;
+  - `getPolarCoordinates`, `getSphericalCoordinates`, `getCylindricalCoordinates` (named tuples, keeping units);
+  - `fromPolarCoordinates`, `fromSphericalCoordinates`, `fromCylindricalCoordinates`.
+- Geometry of spatial vectors:
+  - `getAngleBetween(u, v)`: angle between two vectors in any dimension (e.g., pitch angle), accurate also for tiny angles and angles close to π;
+  - `getParallelComponent(v, direction)` and `getPerpendicularComponent(v, direction)`;
+  - `normalize(v)`: unit vector.
+- Geometry of Lorentz vectors:
+  - `isTimelike`, `isSpacelike`, `isLightlike`: causal character, independent of the signature convention, with a tolerance for rounding errors;
+  - `getSpacetimeInterval(x1, x2)`: squared interval between two events.
 - `AbstractLorentzVector`: common supertype of `VectorLorentz`, `FourPosition`, `FourVelocity`, `FourMomentum`, and `FourCurrentDensity`.
+- `julia = "1.11"` compatibility bound.
 
 ### Fixed
 - The inner product of two Lorentz vectors of different types (e.g., `dot(p::FourMomentum, x::FourPosition)`, or `VectorLorentz` with any four-vector) silently used the Euclidean product instead of the Minkowski one.
   It now uses the Minkowski product, consistently with same-type products.
+- Metrics are validated on construction, instead of silently accepting matrices that are not metrics of the given kind:
+  - `MetricEuclid` requires a symmetric, positive-definite matrix;
+  - `MetricMinkowski` requires a symmetric, non-degenerate Lorentzian matrix with time as the last coordinate. In particular, a Minkowski metric written with time first (e.g., `Diagonal([-1, 1, 1, 1])`) is no longer misinterpreted as mostly-minus with time last.
+- Vectors whose components mix physical dimensions (e.g., `FourPosition(1u"kg", 0u"m", 0u"m", 1u"m")`) are rejected with an `ArgumentError`, instead of being built with an abstract element type.
+- `getSpatialPart` is type stable and does not allocate memory. As a consequence, the default (metric-free) `dot` and `norm` of Lorentz vectors are about 2000 times faster.
+- The tensor of `MetricEuclid` and `MetricMinkowski` is stored with a concrete type, making contractions with a metric about 100 times faster.
 
 ### Changed
 - **Breaking:** operations between vectors of incompatible kinds now throw an `ArgumentError` instead of silently falling back to generic array methods:
   - `dot` between a spatial and a Lorentz vector (previously a Euclidean product);
   - `+` and `-` between different vector types, e.g., `FourPosition + FourMomentum` or `FourPosition - VectorLorentz` (previously a plain `Vector`).
   Convert one of the operands explicitly, e.g., `FourPosition(v)`.
-- `dot` for Lorentz vectors is defined once on `AbstractLorentzVector`, instead of separately for each four-vector type.
+- **Breaking:** vectors built from an `AbstractVector` or from individual numbers are stored as immutable `SVector`s instead of `MVector`s, so that operations do not allocate memory.
+  `setindex!` requires mutable storage: pass an `MVector` explicitly (e.g., `VectorSpatial(MVector(1., 2.))`) to obtain a mutable vector.
+  Since four-vectors no longer share mutable storage, `FourMomentum(v)` can no longer be modified through `v`.
+- **Breaking:** `MetricEuclid` and `MetricMinkowski` have an additional type parameter `L = D * D` (e.g., `MetricMinkowski{4, Float64, MostlyPlus, 16}`).
+- `dot`, `getSpatialPart`, and `getTemporalPart` are defined once on `AbstractLorentzVector`, and vector arithmetic once on `AbstractPhysicalVector`, instead of separately for each vector type.
+  Four-vectors support the same arithmetic as before; the non-covariant component-wise operations with scalars (`v + a`, `a - v`, `a / v`, ...) remain available for `VectorSpatial` and `VectorLorentz` only.
+- `getSpatialPart` and `getTemporalPart` with a metric argument now also accept four-vectors, not only `VectorLorentz`.
+- Tests use `FieldError` for invalid field access on Julia ≥ 1.12.
 
 
 ## [0.5.2]
