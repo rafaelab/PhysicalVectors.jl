@@ -6,9 +6,16 @@ export
 	isMetricLorentzian,
 	isMetricRiemannian
 
+public 
+	AbstractMetric
 
-# ----------------------------------------------------------------------------------------------- #
-#
+
+
+
+###################################################################################################
+#                                        type definitions                                         #
+###################################################################################################
+
 @doc """
 	AbstractMetric{D, T, S} <: AbstractMatrix{T}
 
@@ -16,8 +23,8 @@ An abstract type representing a metric tensor in a `D`-dimensional space with el
 This type is a subtype of `AbstractMatrix{T}`, indicating that it behaves like a matrix and can  be used to define geometric properties such as distances and angles in a given space.
 
 # Parameters
-- `D`: dimensionality of the space \\
-- `T`: element type of the metric tensor  \\
+- `D`: dimensionality of the space 
+- `T`: element type of the metric tensor 
 - `S`: metric signature convention (e.g., MostlyPlus, MostlyMinus)
 
 This type is intended to be extended by concrete implementations of specific metrics.
@@ -25,9 +32,15 @@ This type is intended to be extended by concrete implementations of specific met
 abstract type AbstractMetric{D, T, S} <: AbstractMatrix{T} end
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
+
+###################################################################################################
+#                                     define `Base` methods                                       #
+###################################################################################################
+
+
 Base.length(::AbstractMetric{D, T, S}) where {D, T, S} = D * D
+
+Base.ndims(::AbstractMetric{D, T, S}) where {D, T, S} = D
 
 Base.size(::AbstractMetric{D, T, S}) where {D, T, S} = (D, D)
 
@@ -36,6 +49,14 @@ Base.eltype(::AbstractMetric{D, T, S}) where {D, T, S} = T
 Base.getindex(m::AbstractMetric, i::Integer, j::Integer) = m.tensor[i, j]
 
 Base.IndexStyle(::Type{<: AbstractMetric}) = IndexCartesian()
+
+
+
+###################################################################################################
+#                                   metric-related methods                                        #
+###################################################################################################
+
+
 
 @inline numberOfDimensions(::AbstractMetric{D, T, S}) where {D, T, S} = D
 
@@ -129,8 +150,6 @@ Determines whether the given metric is Riemannian or Lorentzian based on its sig
 @inline isMetricRiemannian(::AbstractMetric{D, T, MetricSignatureLorentzian{S}}) where {D, T, S} = false
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
 @doc """
 	isMetricRiemannian(m::AbstractMetric{D, T, S}) -> Bool
 	isMetricLorentzian(m::AbstractMetric{D, T, S}) -> Bool
@@ -177,8 +196,12 @@ function getMetricEigenvalueSigns(m::AbstractMatrix)
 end
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
+
+###################################################################################################
+#                                 implementation of metrics types                                 #
+###################################################################################################
+
+
 include("metric/euclid.jl")
 include("metric/minkowski.jl")
 

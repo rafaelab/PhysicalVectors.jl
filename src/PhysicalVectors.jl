@@ -8,6 +8,18 @@ using Cosmonstants
 using Cosmonstants.Constants
 using UnitToggler
 
+
+import Base:
+	eltype,
+	getproperty,
+	ndims,
+	length,
+	size,
+	rand,
+	getindex,
+	setindex!,
+	IndexStyle
+
 import LinearAlgebra:
 	Diagonal,
 	I,

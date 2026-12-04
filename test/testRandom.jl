@@ -9,7 +9,23 @@
 			@test rand(Random.Xoshiro(3), d, 5) isa Vector{eltype(d)}
 			@test rand(Random.Xoshiro(3), d) == rand(Random.Xoshiro(3), d)
 			@test (@inferred rand(Random.Xoshiro(3), d)) isa VectorSpatial
+			# array traits describe the samples; `numberOfDimensions` is the spatial dimension
+			x = rand(d)
+			@test eltype(d) === typeof(x)
+			@test ndims(d) == ndims(x) == 1
+			@test ndims(typeof(d)) == 1
+			@test size(d) == size(x) == (numberOfDimensions(d), )
+			@test length(d) == length(x) == numberOfDimensions(d)
+			@test length.(rand.(Random.Xoshiro(3), d, [2, 3])) == [2, 3]
 		end
+		@test eltype(DistributionUniformBall(3, 2u"m")) === typeof(rand(DistributionUniformBall(3, 2u"m")))
+		R = DistributionRotation(4)
+		x = rand(R)
+		@test eltype(R) === typeof(x)
+		@test ndims(R) == ndims(x) == ndims(typeof(R)) == 2
+		@test size(R) == size(x) == (4, 4)
+		@test length(R) == length(x) == 16
+		@test numberOfDimensions(R) == 4
 	end
 
 	@testset "isotropic directions" begin

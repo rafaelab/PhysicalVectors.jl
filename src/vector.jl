@@ -7,8 +7,11 @@ public
 	getVectorKind
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
+###################################################################################################
+#                                        type definitions                                         #
+###################################################################################################
+
+
 @doc """
 	AbstractPhysicalVector{D, T}
 
@@ -24,22 +27,6 @@ For instance, `VectorSpatial` and `VectorLorentz` are such concrete sub-types.
 """
 abstract type AbstractPhysicalVector{D, T} <: AbstractVector{T} end
 
-
-
-Base.length(::AbstractPhysicalVector{D, T}) where {D, T} = D
-
-Base.size(::AbstractPhysicalVector{D, T}) where {D, T} = (D, )
-
-Base.eltype(::AbstractPhysicalVector{D, T}) where {D, T} = T
-
-Base.getindex(v::AbstractPhysicalVector, i::Integer)  = v.vector[i]
-
-Base.IndexStyle(::Type{<: AbstractPhysicalVector}) = IndexCartesian()
-
-Base.setindex!(v::AbstractPhysicalVector, value, i::Integer) = begin
-	# only for mutable storage (e.g., `MVector`)
-	v.vector[i] = value
-end
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -83,8 +70,6 @@ macro physicalVectorConstructors(vector)
 end
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
 @doc """
 	checkComponentType(::Type{T})
 
@@ -95,6 +80,28 @@ This function is neither exported nor public, as it is intended for internal use
 @inline checkComponentType(::Type{T}) where {T} = begin
 	isconcretetype(T) && return nothing
 	throw(ArgumentError("The components of a physical vector must have a common concrete type (got $(T)); quantities of different physical dimensions cannot be mixed."))
+end
+
+
+
+###################################################################################################
+#                                         useful methods                                          #
+###################################################################################################
+
+
+Base.length(::AbstractPhysicalVector{D, T}) where {D, T} = D
+
+Base.size(::AbstractPhysicalVector{D, T}) where {D, T} = (D, )
+
+Base.eltype(::AbstractPhysicalVector{D, T}) where {D, T} = T
+
+Base.getindex(v::AbstractPhysicalVector, i::Integer)  = v.vector[i]
+
+Base.IndexStyle(::Type{<: AbstractPhysicalVector}) = IndexCartesian()
+
+Base.setindex!(v::AbstractPhysicalVector, value, i::Integer) = begin
+	# only for mutable storage (e.g., `MVector`)
+	v.vector[i] = value
 end
 
 
@@ -142,8 +149,12 @@ Returns the number of dimensions of a given physical vector.
 @inline numberOfDimensions(::AbstractPhysicalVector{D, T}) where {D, T} = D
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
+
+###################################################################################################
+#                               implementation of concrete types                                  #
+###################################################################################################
+
+
 include("vector/spatial.jl")
 include("vector/lorentz.jl")
 

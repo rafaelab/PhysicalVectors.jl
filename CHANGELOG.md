@@ -24,6 +24,8 @@
   - `DistributionLambertian(normal)`: cosine-weighted directions through a surface.
   - `DistributionRotation(D)`: uniformly random (Haar) rotation matrices, in any dimension.
   - Units are propagated to the samples; mixing incompatible units throws an `ArgumentError`.
+  - `eltype`, `size`, `length`, and `ndims` describe the samples, as in Distributions.jl: e.g., `ndims(d) == 1` and `size(d) == (D,)` for vector distributions, and `ndims(d) == 2` and `size(d) == (D, D)` for `DistributionRotation`; the spatial dimension is given by `numberOfDimensions(d)`.
+  - Distributions behave as scalars in broadcasting.
   - New distributions can be added by sub-typing `AbstractVectorDistribution`.
 - Coordinate systems for spatial vectors (physics convention: polar angle from the z axis, azimuth from the x axis):
   - `getPolarAngle`, `getAzimuthalAngle`;

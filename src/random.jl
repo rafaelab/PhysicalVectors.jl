@@ -1,5 +1,4 @@
 export
-	AbstractVectorDistribution,
 	DistributionIsotropic,
 	DistributionUniformBall,
 	DistributionUniformBox,
@@ -7,7 +6,13 @@ export
 	DistributionGaussian,
 	DistributionVonMisesFisher,
 	DistributionLambertian,
-	DistributionRotation
+	DistributionRotation,
+	sampleVector,
+	sampleRotation,
+	sampleIsotropic
+
+public
+	AbstractVectorDistribution
 
 
 
@@ -31,16 +36,6 @@ Samples are `VectorSpatial` objects backed by (immutable) `SVector`s.
 To add a new distribution, sub-type `AbstractVectorDistribution{D, T}` and implement `sampleVector(rng, d) -> SVector{D, T}`.
 """
 abstract type AbstractVectorDistribution{D, T} end
-
-
-Base.eltype(::Type{<: AbstractVectorDistribution{D, T}}) where {D, T} = VectorSpatial{D, T, SVector{D, T}}
-
-@inline numberOfDimensions(::AbstractVectorDistribution{D, T}) where {D, T} = D
-
-Random.rand(rng::AbstractRNG, sampler::Random.SamplerTrivial{<: AbstractVectorDistribution}) = begin
-	return VectorSpatial(sampleVector(rng, sampler[]))
-end
-
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -275,13 +270,52 @@ DistributionRotation(d::Integer = 3, ::Type{T} = Float64) where {T <: AbstractFl
 	return DistributionRotation{Int(d), T}()
 end
 
+
+
+
+###################################################################################################
+#                          define `Base` methods and other utilities                              #
+###################################################################################################
+
+
+Base.eltype(::Type{<: AbstractVectorDistribution{D, T}}) where {D, T} = VectorSpatial{D, T, SVector{D, T}}
 Base.eltype(::Type{DistributionRotation{D, T}}) where {D, T} = SMatrix{D, D, T, D * D}
 
-@inline numberOfDimensions(::DistributionRotation{D, T}) where {D, T} = D
+Base.size(::AbstractVectorDistribution{D, T}) where {D, T} = (D, )
+Base.size(::DistributionRotation{D, T}) where {D, T} = (D, D)
+
+Base.length(::AbstractVectorDistribution{D, T}) where {D, T} = D
+Base.length(::DistributionRotation{D, T}) where {D, T} = D * D
+
+Base.ndims(::Type{<: AbstractVectorDistribution}) = 1
+Base.ndims(::Type{<: DistributionRotation}) = 2
+Base.ndims(d::Union{AbstractVectorDistribution, DistributionRotation}) = ndims(typeof(d))
+
+Base.Broadcast.broadcastable(d::Union{AbstractVectorDistribution, DistributionRotation}) = Ref(d)
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+Random.rand(rng::AbstractRNG, sampler::Random.SamplerTrivial{<: AbstractVectorDistribution}) = begin
+	return VectorSpatial(sampleVector(rng, sampler[]))
+end
 
 Random.rand(rng::AbstractRNG, ::Random.SamplerTrivial{DistributionRotation{D, T}}) where {D, T} = begin
 	return sampleRotation(rng, Val(D), T)
 end
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	numberOfDimensions(d::AbstractVectorDistribution{D, T}) -> D
+	numberOfDimensions(d::DistributionRotation{D, T}) -> D
+
+Return the number of spatial dimensions `D` of the distribution `d`.
+"""
+@inline numberOfDimensions(::AbstractVectorDistribution{D, T}) where {D, T} = D
+@inline numberOfDimensions(::DistributionRotation{D, T}) where {D, T} = D
+
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -310,7 +344,6 @@ end
 
 Draw the components of one random vector from the distribution `d`.
 This is the only method a new `AbstractVectorDistribution` needs to implement.
-This function is *not* exported, as it is intended for internal use within the package.
 """
 function sampleVector 
 end
@@ -366,7 +399,6 @@ end
 	sampleRotation(rng::AbstractRNG, ::Val{D}, ::Type{T}) -> SMatrix{D, D, T}
 
 Draw a uniformly distributed (Haar) rotation matrix in `D` dimensions.
-This function is *not* exported, as it is intended for internal use within the package.
 """
 @inline sampleRotation(::AbstractRNG, ::Val{1}, ::Type{T}) where {T} = SMatrix{1, 1, T, 1}(one(T))
 
@@ -408,7 +440,6 @@ Draw a unit vector uniformly distributed on the (D - 1)-sphere.
 - 2D: uniform azimuthal angle
 - 3D: uniform azimuthal angle and uniform cosine of the polar angle
 - ND: normalised vector of independent standard Gaussian components
-This function is *not* exported, as it is intended for internal use within the package.
 """
 @inline sampleIsotropic(rng::AbstractRNG, ::Val{1}, ::Type{T}) where {T} = begin
 	return SVector{1, T}(rand(rng, Bool) ? one(T) : -one(T))

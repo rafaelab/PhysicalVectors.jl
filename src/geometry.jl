@@ -92,7 +92,6 @@ end
 Classify a Lorentz vector by the sign of its squared norm in the mostly-plus convention:
 `-1` for timelike, `0` for lightlike, and `+1` for spacelike vectors.
 The squared norm is considered zero if its magnitude does not exceed `rtol` times the sum of the squares of the components.
-This function is *not* exported, as it is intended for internal use within the package.
 """
 @inline getCausalSign(v::AbstractLorentzVector, squareMostlyPlus::Number, rtol::Real) = begin
 	tolerance = rtol * sum(abs2, getComponents(v))

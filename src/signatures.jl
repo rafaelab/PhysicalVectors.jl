@@ -2,7 +2,12 @@ export
 	MetricSignatureRiemannian,
 	MetricSignatureLorentzian,
 	MostlyMinus,
-	MostlyPlus
+	MostlyPlus,
+	getLorentzianSignatureConvention
+
+public
+	AbstractMetricSignature,
+	LorentzianMetricSignatureConvention
 
 
 # ----------------------------------------------------------------------------------------------- #
