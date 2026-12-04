@@ -230,12 +230,8 @@ Computes the time component of a `FourPosition` object by dividing its temporal 
 # Output
 - `AbstractFloat`: the time component of the four-position
 """
-@inline getTime(v::FourPosition{D, T, V}) where {D, T <: Real, V} = begin
-	return getTemporalPart(v.vector) / Unitless.c
-end
-
-@inline getTime(v::FourPosition{D, T, V}) where {D, T <: UnitType, V} = begin
-	return getTemporalPart(v.vector) / Unitfull.c
+@inline getTime(v::FourPosition{D, T, V}) where {D, T, V} = begin
+	return getTemporalPart(v.vector) / getUnitSystemModule(getUnitSystem(T)).c
 end
 
 # ----------------------------------------------------------------------------------------------- #
@@ -268,12 +264,8 @@ The energy is calculated as the temporal part of the four-momentum multiplied by
 # Output
 - `AbstractFloat`: the energy corresponding to the given four-momentum in units of Joules
 """
-@inline getEnergy(v::FourMomentum{D, T, V}) where {D, T <: Real, V} = begin
-	return getTemporalPart(v.vector) * Unitless.c
-end
-
-@inline getEnergy(v::FourMomentum{D, T, V}) where {D, T <: UnitType, V} = begin
-	return getTemporalPart(v.vector) * Unitfull.c
+@inline getEnergy(v::FourMomentum{D, T, V}) where {D, T, V} = begin
+	return getTemporalPart(v.vector) * getUnitSystemModule(getUnitSystem(T)).c
 end
 
 
@@ -307,12 +299,8 @@ The charge density is calculated as the temporal part of the four-current divide
 # Output
 - `AbstractFloat`: the charge density corresponding to the given four-current in units of C/m³
 """
-@inline getChargeDensity(v::FourCurrentDensity{D, T, V}) where {D, T <: Real, V} = begin
-	return getTemporalPart(v.vector) / Unitless.c
-end
-
-@inline getChargeDensity(v::FourCurrentDensity{D, T, V}) where {D, T <: UnitType, V} = begin
-	return getTemporalPart(v.vector) / Unitfull.c
+@inline getChargeDensity(v::FourCurrentDensity{D, T, V}) where {D, T, V} = begin
+	return getTemporalPart(v.vector) / getUnitSystemModule(getUnitSystem(T)).c
 end
 
 # ----------------------------------------------------------------------------------------------- #

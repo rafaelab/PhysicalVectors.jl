@@ -23,7 +23,7 @@ This function is *not* exported, as it is intended for internal use within the p
 	numericType(::Type{T}) -> Type
 
 Return the plain floating-point type underlying `T` (e.g., `Float64` for both `Float64` and a `Unitful` quantity in metres with `Float64` values).
-This function is *not* exported, as it is intended for internal use within the package.
+(UnitToggler.jl version v ≥ 0.2.1 has this implemented.)
 """
 @inline numericType(::Type{T}) where {T} = typeof(float(one(T)))
 

@@ -6,10 +6,7 @@ using StaticArrays
 using Unitful
 using Cosmonstants
 using Cosmonstants.Constants
-
-import Cosmonstants:
-	Unitfull,
-	Unitless
+using UnitToggler
 
 import LinearAlgebra:
 	Diagonal,

@@ -50,6 +50,10 @@
 - The tensor of `MetricEuclid` and `MetricMinkowski` is stored with a concrete type, making contractions with a metric about 100 times faster.
 
 ### Changed
+- Unit-system dispatch now uses [UnitToggler.jl](https://github.com/rafaelab/UnitToggler.jl), split from Cosmonstants.jl, which still provides the physical constants:
+  - `getTime`, `getEnergy`, and `getChargeDensity` take the speed of light from `getUnitSystemModule(getUnitSystem(T))`, a single method each instead of separate unitless and unitful methods;
+  - non-real, unitless components (e.g., complex numbers) throw an `ArgumentError` instead of a `MethodError`;
+  - requires Cosmonstants.jl ≥ 1.5 and UnitToggler.jl 0.2 (not registered; fetched via `[sources]`).
 - **Breaking:** operations between vectors of incompatible kinds now throw an `ArgumentError` instead of silently falling back to generic array methods:
   - `dot` between a spatial and a Lorentz vector (previously a Euclidean product);
   - `+` and `-` between different vector types, e.g., `FourPosition + FourMomentum` or `FourPosition - VectorLorentz` (previously a plain `Vector`).

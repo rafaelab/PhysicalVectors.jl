@@ -1,3 +1,12 @@
+export
+	numberOfDimensions
+
+public
+	AbstractPhysicalVector,
+	getComponents,
+	getVectorKind
+
+
 # ----------------------------------------------------------------------------------------------- #
 #
 @doc """
@@ -81,7 +90,7 @@ end
 
 Check that the components of a physical vector have a concrete type.
 A non-concrete type arises when mixing quantities of different physical dimensions (e.g., kilograms and metres), which would otherwise silently produce a slow and physically meaningless vector.
-This function is *not* exported, as it is intended for internal use within the package.
+This function is neither exported nor public, as it is intended for internal use within the package.
 """
 @inline checkComponentType(::Type{T}) where {T} = begin
 	isconcretetype(T) && return nothing

@@ -25,7 +25,7 @@ export
 
 Return the dimensionless unit vector pointing along `axis`.
 Throws an `ArgumentError` for a zero vector.
-This function is *not* exported, as it is intended for internal use within the package.
+This function is neither exported nor public, as it is intended for internal use within the package.
 """
 @inline getUnitAxis(axis::VectorSpatial) = begin
 	n = norm(axis.vector)
@@ -34,13 +34,11 @@ This function is *not* exported, as it is intended for internal use within the p
 end
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
 @doc """
 	crossProductMatrix(w::StaticVector{3}) -> SMatrix{3, 3}
 
 Return the skew-symmetric matrix `[w]×` such that `[w]× * u == cross(w, u)`.
-This function is *not* exported, as it is intended for internal use within the package.
+This function is neither exported nor public, as it is intended for internal use within the package.
 """
 @inline crossProductMatrix(w::StaticVector{3}) = begin
 	o = zero(w[1])
@@ -48,13 +46,11 @@ This function is *not* exported, as it is intended for internal use within the p
 end
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
 @doc """
 	restoreStorage(original::StaticVector, result::StaticVector) -> StaticVector
 
 Return `result` stored in the same kind of static vector as `original` (e.g., `SVector` or `MVector`), so that rotated vectors keep the mutability of their input.
-This function is *not* exported, as it is intended for internal use within the package.
+This function is neither exported nor public, as it is intended for internal use within the package.
 """
 @inline restoreStorage(original::StaticVector{D}, result::StaticVector{D}) where {D} = similar_type(original, eltype(result))(result)
 
@@ -97,7 +93,9 @@ function getRotationMatrix(from::VectorSpatial{3}, to::VectorSpatial{3})
 	a = getUnitAxis(from)
 	b = getUnitAxis(to)
 	c = dot(a, b)
-	c ≥ 0 && return getRotationMatrixNonOpposite(a, b, c)
+	if c ≥ 0
+		return getRotationMatrixNonOpposite(a, b, c)
+	end
 
 	# For directions in opposite hemispheres, 1 + a⋅b → 0 and the direct formula loses accuracy.
 	# Instead, first rotate a by π onto -a (about an axis p ⟂ a), then align -a with b.
@@ -109,6 +107,7 @@ function getRotationMatrix(from::VectorSpatial{3}, to::VectorSpatial{3})
 	end
 	p = p / norm(p)
 	rotationToOpposite = 2 * (p * p') - I
+
 	return getRotationMatrixNonOpposite(-a, b, -c) * rotationToOpposite
 end
 
@@ -120,7 +119,6 @@ end
 
 Smallest rotation mapping the unit vector `a` onto the unit vector `b`, where `c = a ⋅ b ≥ 0`.
 Uses `R = I + [w]× + [w]×² / (1 + c)` with `w = a × b`, which is numerically stable for `c ≥ 0`.
-This function is *not* exported, as it is intended for internal use within the package.
 """
 @inline getRotationMatrixNonOpposite(a::StaticVector{3}, b::StaticVector{3}, c::Real) = begin
 	W = crossProductMatrix(cross(a, b))
@@ -132,7 +130,6 @@ end
 	getLeastAlignedBasisVector(a::StaticVector{3}) -> SVector{3}
 
 Return the Cartesian basis vector that is the least aligned with `a`, to build a vector perpendicular to `a` robustly.
-This function is *not* exported, as it is intended for internal use within the package.
 """
 @inline getLeastAlignedBasisVector(a::StaticVector{3}) = begin
 	T = eltype(a)

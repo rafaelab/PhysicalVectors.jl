@@ -322,14 +322,24 @@ end
 	v2a = VectorLorentz(1., 2., 3., 4.)
 	v2b = VectorLorentz([1., 2., 3., 4.] .* u"m / s")
 
-	@test Cosmonstants.Unitless.c == getUnitSystem(eltype(v1a)).c
-	@test Cosmonstants.Unitfull.c == getUnitSystem(eltype(v1b)).c
-	@test Cosmonstants.Unitless.c == getUnitSystem(eltype(v2a)).c
-	@test Cosmonstants.Unitfull.c == getUnitSystem(eltype(v2b)).c
+	@test getUnitSystem(eltype(v1a)) == UnitlessSystem()
+	@test getUnitSystem(eltype(v1b)) == UnitfullSystem()
+	@test getUnitSystem(eltype(v2a)) == UnitlessSystem()
+	@test getUnitSystem(eltype(v2b)) == UnitfullSystem()
+	@test getUnitSystemModule(getUnitSystem(eltype(v1a))) === Cosmonstants.Unitless
+	@test getUnitSystemModule(getUnitSystem(eltype(v1b))) === Cosmonstants.Unitfull
 	@test Cosmonstants.Unitless.c isa Real
 	@test Cosmonstants.Unitfull.c isa Unitful.AbstractQuantity
-	@test Cosmonstants.Unitless.c isa Real
-	@test Cosmonstants.Unitfull.c isa Unitful.AbstractQuantity
+
+	# the getters convert the temporal part with the speed of light of the matching unit system
+	c = Cosmonstants.Unitless.c
+	@test getTime(FourPosition(0., 0., 0., c)) == 1.
+	@test getTime(FourPosition([0., 0., 0., c] .* u"m")) == 1u"s"
+	@test getEnergy(FourMomentum(0., 0., 0., 1.)) == c
+	@test getEnergy(FourMomentum([0., 0., 0., 1.] .* u"kg * m / s")) == c * u"J"
+	@test PhysicalVectors.getChargeDensity(FourCurrentDensity(0., 0., 0., c)) == 1.
+	@test PhysicalVectors.getChargeDensity(FourCurrentDensity([0., 0., 0., c] .* u"A / m^2")) == 1u"C / m^3"
+	@test_throws ArgumentError getTime(FourPosition(0im, 0im, 0im, 1im))
 
 end
 
